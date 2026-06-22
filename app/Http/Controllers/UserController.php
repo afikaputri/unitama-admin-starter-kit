@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
 
 class UserController extends Controller
 {
@@ -13,6 +16,7 @@ class UserController extends Controller
     {
         return view('user.index', [
             'title' => 'User',
+            'users' => User::latest()->get()
         ]);
     }
 
@@ -21,7 +25,9 @@ class UserController extends Controller
      */
     public function create()
     {
-        //
+        return view('user.create', [
+            'title' => 'Tambah User',
+        ]);
     }
 
     /**
@@ -29,7 +35,41 @@ class UserController extends Controller
      */
     public function store(Request $request)
     {
-        //
+    $validated = $request->validate([
+        'name'     => 'required|string|max:255',
+        'email'    => 'required|string|email|max:255|unique:users', // asumsi nama tabel adalah 'users'
+        'password' => 'required|string|min:8',
+        'passwordconfirm' => 'required|same:password',
+        'avatar'   => 'nullable|image|mimes:jpeg,png,jpg|max:1048',
+        'role'     => 'required|in:Superadmin,Admin',
+    ], [
+        'name.required'     => 'Nama tidak boleh kosong.',
+        'name.max'          => 'Nama tidak boleh lebih dari :max karakter.',
+        'email.required'    => 'Email tidak boleh kosong.',
+        'email.email'       => 'Format email tidak valid.',
+        'email.unique'      => 'Email sudah terdaftar.',
+        'password.required' => 'Password tidak boleh kosong.',
+        'password.min'      => 'Password minimal harus :min karakter.',
+        'avatar.image'      => 'Avatar harus berupa gambar.',
+        'role.required'     => 'Role harus dipilih.',
+        'role.in'           => 'Role yang dipilih tidak valid.',
+    ]);
+
+    try {
+
+    if($request->file('avatar')) {
+        $validated['avatar'] = $request->file('avatar')->store('avatar', 'public');
+    }
+
+        DB::beginTransaction();
+        User::create($validated);
+        DB::commit();
+        return to_route('user.index')->withSuccess('Data berhasil ditambahkan');
+    } catch (\Exception $e) {
+        DB::rollBack();
+        return to_route('user.create')->withError('Data gagal ditambahkan');
+    }
+
     }
 
     /**
